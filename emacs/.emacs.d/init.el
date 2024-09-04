@@ -28,40 +28,6 @@
 (add-to-list 'default-frame-alist '(undecorated-round . t))
 )
 
-;; Startup
-(setq inhibit-startup-message t)
-(setq scroll-margin 10
-      scroll-step 1
-      scroll-conservatively 10000
-      scroll-preserve-screen-position 1)
-(scroll-bar-mode -1)
-(tool-bar-mode -1)
-(tooltip-mode -1)
-(set-fringe-mode 10)
-(menu-bar-mode -1)
-
-;; silence errors from compiling packages and warnings
-(setq native-comp-async-report-warnings-errors 'silent)
-
-;; font and theme
-(set-face-attribute 'fixed-pitch nil :font "JetBrainsMono Nerd Font" :height 150)
-(set-face-attribute 'variable-pitch nil :font "Iosevka Aile" :height 200)
-(load-theme 'wombat)
-
-;; Line Numbers
-(column-number-mode)
-(global-display-line-numbers-mode nil)
-
-;; Disable line numbers for some modes
-(dolist (mode '(org-mode-hook
-                term-mode-hook
-		shell-mode-hook
-                eshell-mode-hook))
-  (add-hook mode (lambda () (display-line-numbers-mode 0))))
-
-;; Make ESC quit prompts
-(global-set-key (kbd "<escape>") 'keyboard-escape-quit)
-
 ;; Initialize package sources
 (require 'package)
 
@@ -80,9 +46,45 @@
 (require 'use-package)
 (setq use-package-always-ensure t)
 
-(use-package command-log-mode)
+;; Startup
+  (setq inhibit-startup-message t)
+  (setq scroll-margin 10
+        scroll-step 1
+        scroll-conservatively 10000
+        scroll-preserve-screen-position 1)
+  (scroll-bar-mode -1)
+  (tool-bar-mode -1)
+  (tooltip-mode -1)
+  (set-fringe-mode 10)
+  (menu-bar-mode -1)
+(setq use-short-answers t)
 
-;; minibuffer
+  ;; silence errors from compiling packages and warnings
+  (setq native-comp-async-report-warnings-errors 'silent)
+;; Make ESC quit prompts
+(global-set-key (kbd "<escape>") 'keyboard-escape-quit)
+
+(set-face-attribute 'fixed-pitch nil :font "JetBrainsMono Nerd Font" :height 150)
+(set-face-attribute 'variable-pitch nil :font "Iosevka Aile" :height 200)
+
+(load-theme 'wombat)
+
+(column-number-mode)
+(global-display-line-numbers-mode nil)
+
+;; Disable line numbers for some modes
+(dolist (mode '(org-mode-hook
+                term-mode-hook
+		shell-mode-hook
+                eshell-mode-hook))
+  (add-hook mode (lambda () (display-line-numbers-mode 0))))
+
+(use-package company
+  :ensure t
+  :config
+  (progn
+    (add-hook 'after-init-hook 'global-company-mode)))
+
 (use-package ivy
   :diminish
   :bind (("C-s" . swiper)
@@ -115,7 +117,6 @@
 ;;all-the-icons-install-fonts
 (use-package all-the-icons)
 
-;; status bar at bottom
 (use-package mood-line
   ;; Enable mood-line
   :config
@@ -144,19 +145,36 @@
   ([remap describe-variable] . counsel-describe-variable)
   ([remap describe-key] . helpful-key))
 
-;; keymap settings
 (use-package general
-  :config
-  (general-create-definer config/leader-keys
-    :keymaps '(normal insert visual emacs)
-    :prefix "SPC"
-    :global-prefix "C-SPC")
+              :config
+              (general-create-definer config/leader-keys
+                :keymaps '(normal insert visual emacs)
+                :prefix "SPC"
+                :global-prefix "C-SPC"))
+(config/leader-keys
+  "ce" '(lambda() (interactive)(find-file "~/dotfiles/emacs/.emacs.d/init.org"))
+  )
 
-  (config/leader-keys
-    "t"  '(:ignore t :which-key "toggles")
-    "tt" '(counsel-load-theme :which-key "choose theme")))
+(config/leader-keys
+  "t"  '(:ignore t :which-key "toggles")
+  "tt" '(counsel-load-theme :which-key "choose theme")
+)
 
-;; vim evil mode
+(config/leader-keys
+  "o" '(:ignore o :which-key "org")
+  "oa" '(org-agenda :which-key "open org agenda")
+  "oc" '(org-capture :which-key "open org capture")
+
+  "g" '(:ignore g :which-key "git")
+  "gg" '(magit :which-key "open magit")
+)
+
+(config/leader-keys
+    "b" '(nil :which-key "buffer")
+    "bb" '(counsel-switch-buffer :which-key "switch buffers")
+    "bd" '(evil-delete-buffer :which-key "delete buffer")
+    )
+
 (use-package evil
   :init
   (setq evil-want-integration t)
@@ -179,7 +197,6 @@
   :after evil
   :config
   (evil-collection-init))
-
 
 (use-package hydra)
 
@@ -214,14 +231,27 @@
   :custom
   (magit-display-buffer-function #'magit-display-buffer-same-window-except-diff-v1))
 
-(use-package forge)
 (setq auth-sources '("~/.authinfo"))
+(use-package forge)
 
-;; ORG MODE CONFIG
 (defun util/org-mode-setup ()
-  (org-indent-mode)
-  (variable-pitch-mode 1)
-  (visual-line-mode 1))
+    (org-indent-mode)
+    (variable-pitch-mode 1)
+    (visual-line-mode 1))
+
+(use-package org-bullets
+  :after org
+  :hook (org-mode . org-bullets-mode)
+  :custom
+  (org-bullets-bullet-list '("◉" "○" "●" "○" "●" "○" "●")))
+
+(defun util/org-mode-visual-fill ()
+  (setq visual-fill-column-width 100
+        visual-fill-column-center-text t)
+ (visual-fill-column-mode 1))
+
+(use-package visual-fill-column
+  :hook (org-mode . util/org-mode-visual-fill))
 
 (defun util/org-font-setup ()
   ;; Replace list hyphen with dot
@@ -249,46 +279,46 @@
   (set-face-attribute 'org-meta-line nil :inherit '(font-lock-comment-face fixed-pitch))
   (set-face-attribute 'org-checkbox nil :inherit 'fixed-pitch))
 
+(setq org-todo-keywords
+    '((sequence "TODO(t)" "NEXT(n)" "|" "DONE(d!)")
+      (sequence "BACKLOG(b)" "PLAN(p)" "READY(r)" "ACTIVE(a)" "REVIEW(v)" "WAIT(w@/!)" "HOLD(h)" "|" "COMPLETED(c)" "CANC(k@)")))
+
+(setq org-capture-templates
+    `(("t" "Tasks / Projects")
+      ("tt" "Task" entry (file+olp "~/org/tasks.org" "Tasks")
+           "* TODO %?\n  %U\n  %a\n  %i" :empty-lines 1)
+
+      ("j" "Journal Entries")
+      ("jj" "Journal" entry
+           (file+olp+datetree "~/org/journal.org")
+           "\n* %<%I:%M %p> - Journal :journal:\n\n%?\n\n"
+           ;; ,(dw/read-file-as-string "~/Notes/Templates/Daily.org")
+           :clock-in :clock-resume
+           :empty-lines 1)
+      ))
+
+(require 'org-tempo)
+(add-to-list 'org-structure-template-alist '("el" . "src emacs-lisp"))
+
+(defun util/org-babel-tangle-config ()
+  (when (string-equal (buffer-file-name)
+                      (expand-file-name "~/dotfiles/emacs/.emacs.d/init.org"))
+    ;; Dynamic scoping to the rescue
+    (let ((org-confirm-babel-evaluate nil))
+      (org-babel-tangle))))
+
+(add-hook 'org-mode-hook (lambda () (add-hook 'after-save-hook #'util/org-babel-tangle-config)))
+
 (use-package org
   :hook (org-mode . util/org-mode-setup)
   :config
   (setq org-hide-emphasis-markers t)
- (setq org-agenda-start-with-log-mode t)
+  (setq org-agenda-start-with-log-mode t)
   (setq org-log-done 'time)
   (setq org-log-into-drawer t)
-  (setq org-agenda-files (append
-			  ("~/org-files/tasks.org")
+  (setq org-agenda-files '(
+			  "~/org-files/tasks.org"
 			  )
 	)
   (util/org-font-setup)
   )
-(use-package org-bullets
-  :after org
-  :hook (org-mode . org-bullets-mode)
-  :custom
-  (org-bullets-bullet-list '("◉" "○" "●" "○" "●" "○" "●")))
-
-(defun util/org-mode-visual-fill ()
-  (setq visual-fill-column-width 100
-        visual-fill-column-center-text t)
- (visual-fill-column-mode 1))
-
-(use-package visual-fill-column
-  :hook (org-mode . util/org-mode-visual-fill))
-
-(custom-set-variables
- ;; custom-set-variables was added by Custom.
- ;; If you edit it by hand, you could mess it up, so be careful.
- ;; Your init file should contain only one such instance.
- ;; If there is more than one, they won't work right.
- '(custom-safe-themes
-   '("e410458d3e769c33e0865971deb6e8422457fad02bf51f7862fa180ccc42c032" "9a977ddae55e0e91c09952e96d614ae0be69727ea78ca145beea1aae01ac78d2" default))
- '(org-agenda-files '("~/org-files/tasks.org"))
- '(package-selected-packages
-   '(svg-tag-mode evil-org forge evil-collection general all-the-icons helpful ivy-rich which-key rainbow-delimiters mood-line doom-modeline counsel ivy command-log-mode)))
-(custom-set-faces
- ;; custom-set-faces was added by Custom.
- ;; If you edit it by hand, you could mess it up, so be careful.
- ;; Your init file should contain only one such instance.
- ;; If there is more than one, they won't work right.
- )
